@@ -12,8 +12,10 @@ class Card:
     RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A']
     SUITS = ['clubs', 'diamonds', 'hearts', 'spades']
 
+    SUIT_EMOJIS = {'clubs': '♣️', 'diamonds': '♦️', 'hearts': '♥️', 'spades': '♠️'}
+
     def __str__(self):
-        return f"{self.rank}{self.suit[0].upper()}" # e.g., 'TH' for Ten of Hearts
+        return f"{self.rank}{Card.SUIT_EMOJIS[self.suit]}"
 
     def __repr__(self):
         return self.__str__()

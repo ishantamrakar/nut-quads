@@ -22,12 +22,14 @@ class HandEvaluator:
         # Generate all 5-card combinations
         from itertools import combinations
         best_hand_rank = (0, 0) # (hand_rank_index, *kickers)
+        best_five_cards = []
 
         for combo in combinations(all_cards, 5):
             current_rank = HandEvaluator._get_hand_rank(list(combo))
             if current_rank > best_hand_rank:
                 best_hand_rank = current_rank
-        return best_hand_rank
+                best_five_cards = list(combo)
+        return best_hand_rank, best_five_cards
 
     @staticmethod
     def _get_hand_rank(five_cards):

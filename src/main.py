@@ -22,22 +22,33 @@ def main():
     round_number = 0
     while True:
         round_number += 1
-        print(f"\n======== Starting Round {round_number} ========")
+        print(f"\n{'='*50}\n======== Starting Round {round_number} ========\n{'='*50}")
         game_engine.start_new_round()
         
         # Display human player's hand at the start of the round
-        print(f"Your hand: {human_player.hand}")
+        print(f"\n{'='*20} YOUR HAND {'='*20}")
+        print(f"You have: {human_player.hand}")
+        print(f"Your chips: {human_player.chips}")
+        print(f"{'='*50}\n")
 
         round_status = "betting_round"
         while round_status == "betting_round":
             game_engine.play_betting_round()
             round_status = game_engine.progress_to_next_round()
 
+        # Display final state after showdown
+        print(f"\n--- End of Round {round_number} ---")
+        print(f"Current Pot: {game_engine.game_state.pot}")
+        print(f"Community Cards: {game_engine.game_state.community_cards}")
+        for p in game_engine.game_state.players:
+            print(f"{p.name}: {p.chips} chips, Hand: {p.hand}")
+        print(f"------------------------\n")
+        
         # Check for game over condition (e.g., only one player has chips left)
         players_with_chips = [p for p in players if p.chips > 0]
         if len(players_with_chips) <= 1:
             winner = players_with_chips[0] if players_with_chips else None
-            print(f"\n======== Game Over! ========")
+            print(f"\n{'='*50}\n======== GAME OVER ========\n{'='*50}")
             if winner:
                 print(f"{winner.name} is the last player remaining and wins the game!")
             else:

@@ -133,14 +133,14 @@ class GameEngine:
         self.game_state.pot += self.big_blind_amount
         big_blind_player.last_action = "bet" # Blinds are forced bets
         
-        print(f"{small_blind_player.name} posts Small Blind: {self.small_blind_amount}")
-        print(f"{big_blind_player.name} posts Big Blind: {self.big_blind_amount}")
+        print(f"💰 {small_blind_player.name} posts Small Blind: {self.small_blind_amount} chips.")
+        print(f"💰 {big_blind_player.name} posts Big Blind: {self.big_blind_amount} chips.")
 
     def _deal_hole_cards(self):
         for _ in range(2): # Deal 2 cards to each player
             for player in self.game_state.players:
                 player.receive_card(self.deck.deal_card())
-        print("Hole cards dealt.")
+        print("🃏 Hole cards dealt to all players.")
 
     def _deal_community_cards(self, num_cards):
         for _ in range(num_cards):
@@ -214,7 +214,7 @@ class GameEngine:
                 self.game_state.active_player_index = (self.game_state.active_player_index + 1) % num_players
                 continue
 
-            print(f"It's {current_player.name}'s turn. Chips: {current_player.chips}, Current bet in round: {current_player.current_bet_in_round}")
+            print(f"\n---  turno di {current_player.name} ({current_player.chips} chips) --- Pot: {self.game_state.pot} 💰 ---")
             
             if current_player.is_human:
                 # --- Human Player Input ---
@@ -286,8 +286,21 @@ class GameEngine:
                     action_made = True
             # --- End simple AI ---
 
+            # Confirmation message after action
+            if current_player.last_action == 'fold':
+                print(f"➖ {current_player.name} folds. Pot: {self.game_state.pot} 💰")
+            elif current_player.last_action == 'check':
+                print(f"✅ {current_player.name} checks. Pot: {self.game_state.pot} 💰")
+            elif current_player.last_action == 'call':
+                # Re-calculate bet_to_match for accurate display if it changed
+                bet_to_match_display = self.game_state.current_bet - (current_player.current_bet_in_round - (self.game_state.current_bet - current_player.current_bet_in_round))
+                print(f"👍 {current_player.name} calls {bet_to_match_display} chips. Pot: {self.game_state.pot} 💰")
+            elif current_player.last_action == 'bet':
+                print(f"⬆️ {current_player.name} bets {current_player.current_bet_in_round} chips. Pot: {self.game_state.pot} 💰")
+            elif current_player.last_action == 'raise':
+                print(f"⤴️ {current_player.name} raises to {self.game_state.current_bet} chips. Pot: {self.game_state.pot} 💰")
+            
             current_player.has_acted_this_round = True
-            print(f"{current_player.name} {current_player.last_action}. Pot: {self.game_state.pot}, Current Bet to match: {self.game_state.current_bet}")
 
             # Check if betting round is over
             players_in_hand = self._get_players_in_hand()
@@ -444,27 +457,27 @@ class GameEngine:
         if len(players_in_hand) == 1:
             winner = players_in_hand[0]
             winner.add_chips(self.game_state.pot)
-            print(f"\n{winner.name} wins {self.game_state.pot} chips due to others folding!")
+            print(f"\n{winner.name} wins {self.game_state.pot} chips due to others folding! 🎉")
             return "round_over"
 
         if self.game_state.round_name == "Pre-Flop":
             self._deal_community_cards(3) # Flop
             self.game_state.round_name = "Flop"
+            print(f"\n--- 🔥 FLOP ({self.game_state.community_cards}) 🔥 ---")
         elif self.game_state.round_name == "Flop":
             self._deal_community_cards(1) # Turn
             self.game_state.round_name = "Turn"
+            print(f"\n--- 🌊 TURN ({self.game_state.community_cards}) 🌊 ---")
         elif self.game_state.round_name == "Turn":
             self._deal_community_cards(1) # River
             self.game_state.round_name = "River"
+            print(f"\n--- 💧 RIVER ({self.game_state.community_cards}) 💧 ---")
         elif self.game_state.round_name == "River":
             self.game_state.round_name = "Showdown"
-            # Here we would determine the winner based on hand strength
-            print("\n--- Showdown! ---")
+            print(f"\n--- 🏆 SHOWDOWN! 🏆 ---")
             self._determine_winner_and_payout()
             return "round_over"
         
-        print(f"\n--- Entering {self.game_state.round_name} ---")
-        print(f"Community Cards: {self.game_state.community_cards}")
         return "betting_round" # Continue with a new betting round
 
     def _determine_winner_and_payout(self):
@@ -479,15 +492,16 @@ class GameEngine:
         evaluated_hands = []
         for player in players_in_hand:
             # Need to combine player's hole cards and community cards
-            all_cards_for_player = player.hand.cards + self.game_state.community_cards.cards
-            best_hand_rank = HandEvaluator.evaluate_hand(player.hand.cards, self.game_state.community_cards.cards)
-            evaluated_hands.append((player, best_hand_rank))
+            # The HandEvaluator expects hole_cards and community_cards separately
+            best_hand_rank, best_five_cards_combo = HandEvaluator.evaluate_hand(player.hand.cards, self.game_state.community_cards.cards)
+            evaluated_hands.append((player, best_hand_rank, best_five_cards_combo))
         
         # Sort by hand rank to find the winner(s)
         # The hand_rank tuple is designed for direct comparison
         evaluated_hands.sort(key=lambda x: x[1], reverse=True)
 
         winning_hand_rank = evaluated_hands[0][1]
+        winning_combo_display = evaluated_hands[0][2]
         winners = [evaluated_hands[0][0]] # Start with the first player
 
         # Check for ties
@@ -497,20 +511,18 @@ class GameEngine:
             else:
                 break # No more ties
 
+        print("\n--- Payout ---")
         if len(winners) == 1:
             winner = winners[0]
             winner.add_chips(self.game_state.pot)
-            print(f"{winner.name} wins {self.game_state.pot} chips with a {HandEvaluator.HAND_RANKINGS[winning_hand_rank[0]]}!")
-            print(f"Winner's hand: {winner.hand} with community {self.game_state.community_cards}")
+            print(f"🎉 {winner.name} wins {self.game_state.pot} chips with a {HandEvaluator.HAND_RANKINGS[winning_hand_rank[0]]} of {winning_combo_display}! 🎉")
         else:
             # Split pot
             split_amount = self.game_state.pot // len(winners)
+            winner_names = ", ".join([w.name for w in winners])
+            print(f"🤝 Pot of {self.game_state.pot} is split among {winner_names} with a {HandEvaluator.HAND_RANKINGS[winning_hand_rank[0]]} of {winning_combo_display}! 🤝")
             for winner in winners:
                 winner.add_chips(split_amount)
-            winner_names = ", ".join([w.name for w in winners])
-            print(f"Pot of {self.game_state.pot} is split among {winner_names} with a {HandEvaluator.HAND_RANKINGS[winning_hand_rank[0]]}!")
-            for winner in winners:
-                print(f"{winner.name}'s hand: {winner.hand} with community {self.game_state.community_cards}")
 
 
 # Example Usage (for testing)

@@ -3,6 +3,7 @@ import { newGame, nextHand, sendAction } from './api.js'
 import Actions from './components/Actions.jsx'
 import Board from './components/Board.jsx'
 import Card from './components/Card.jsx'
+import Feedback from './components/Feedback.jsx'
 import Log from './components/Log.jsx'
 import Seat from './components/Seat.jsx'
 
@@ -105,6 +106,7 @@ export default function App() {
           ))}
         </div>
         {error && <div className="error">{error}</div>}
+        <Feedback feedback={state.feedback} evLossTotal={state.evLossTotal} />
         {state.humanTurn && (
           <Actions state={state} busy={busy} onAction={(a, amt) => run(() => sendAction(a, amt))} />
         )}

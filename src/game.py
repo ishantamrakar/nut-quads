@@ -1,5 +1,7 @@
 import random
 from src.elements import Card, Deck, Hand
+from src.ev import grade_decision
+from src.equity import equity as estimate_equity
 from src.fast_eval import best_five, card_to_int, category, category_name, evaluate, int_to_card
 
 STREETS = ["Pre-Flop", "Flop", "Turn", "River"]
@@ -130,6 +132,9 @@ class GameEngine:
         self.result = None
         self.log = []
         self._log_cursor = 0
+        self.last_feedback = None      # EV grade of the human's most recent decision
+        self.feedback_history = []     # every graded human decision this game
+        self.feedback_iterations = 3000
 
     # ------------------------------------------------------------------ logging
     def _log(self, message):
@@ -272,6 +277,9 @@ class GameEngine:
         if action not in legal["actions"]:
             raise ValueError(f"Illegal action '{action}'. Legal: {legal['actions']}")
 
+        if player.is_human:
+            self._record_feedback(player, action, amount, legal)
+
         if action == "fold":
             self._handle_fold(player)
         elif action == "check":
@@ -293,6 +301,29 @@ class GameEngine:
 
         player.has_acted_this_round = True
         self._after_action()
+
+    def _record_feedback(self, player, action, amount, legal):
+        """Grades the human's decision (must run before the action changes the pot)."""
+        gs = self.game_state
+        opponents = len(self._get_players_in_hand()) - 1
+        eq = estimate_equity(
+            [card_to_int(c) for c in player.hand.cards],
+            [card_to_int(c) for c in gs.community_cards.cards],
+            opponents=max(1, opponents),
+            iterations=self.feedback_iterations,
+        )
+        risk = None
+        if action in ("bet", "raise") and amount is not None:
+            risk = int(amount) - player.current_bet_in_round
+        fb = grade_decision(
+            action, eq, gs.pot, legal["toCall"], legal["callAmount"],
+            self.big_blind_amount, raise_risk=risk, stack=player.chips,
+        )
+        fb["handNumber"] = self.hand_number
+        fb["street"] = gs.round_name
+        fb["opponents"] = max(1, opponents)
+        self.last_feedback = fb
+        self.feedback_history.append(fb)
 
     def _handle_fold(self, player):
         player.folded = True
@@ -613,6 +644,8 @@ class GameEngine:
             "humanTurn": human_turn,
             "legal": self.get_legal_actions(viewer) if human_turn else None,
             "result": self.result,
+            "feedback": self.last_feedback,
+            "evLossTotal": sum(f["evLoss"] for f in self.feedback_history),
             "gameOver": self.hand_over and self.is_game_over(),
             "gameWinner": winner,
             "log": self.log[-log_lines:],

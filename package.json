@@ -1,0 +1,16 @@
+{
+  "name": "nut-quads",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Texas Hold'em poker simulator: Python engine + React UI",
+  "scripts": {
+    "setup": "npm install && npm --prefix web install && python3 -m pip install -r requirements.txt",
+    "api": "python3 -m server.app",
+    "web": "npm --prefix web run dev",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:api\" \"npm:web\"",
+    "test": "python3 -m pytest -q"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}

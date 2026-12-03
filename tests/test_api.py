@@ -39,3 +39,16 @@ def test_rejects_illegal_actions():
     assert r.status_code == 400 and "error" in r.get_json()
     r = client.post("/api/new-game", json={"bots": 0})
     assert r.status_code == 400
+
+
+def test_custom_player_name():
+    client = app.test_client()
+    state = client.post("/api/new-game", json={"bots": 2, "playerName": "  Alice   B  "}).get_json()
+    human = [p for p in state["players"] if p["isHuman"]]
+    assert len(human) == 1 and human[0]["name"] == "Alice B"
+    state = client.post("/api/new-game", json={"bots": 2, "playerName": ""}).get_json()
+    assert [p["name"] for p in state["players"] if p["isHuman"]] == ["You"]
+    state = client.post("/api/new-game", json={"bots": 2, "playerName": "x" * 50}).get_json()
+    assert len([p for p in state["players"] if p["isHuman"]][0]["name"]) == 20
+    r = client.post("/api/new-game", json={"bots": 2, "playerName": "bot 1"})
+    assert r.status_code == 400 and "reserved" in r.get_json()["error"]

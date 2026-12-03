@@ -14,3 +14,8 @@ export const newGame = (settings) =>
 export const sendAction = (action, amount) =>
   request('/api/action', { method: 'POST', body: JSON.stringify({ action, amount }) })
 export const nextHand = () => request('/api/next-hand', { method: 'POST' })
+
+export const trainNew = (level) =>
+  request('/api/train/new', { method: 'POST', body: JSON.stringify({ level }) })
+export const trainAnswer = (id, answer) =>
+  request('/api/train/answer', { method: 'POST', body: JSON.stringify({ id, ...answer }) })

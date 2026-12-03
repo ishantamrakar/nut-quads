@@ -1,11 +1,17 @@
 """Tiny Flask API that exposes one in-memory poker game to the browser UI."""
+import re
+from collections import OrderedDict
+
 from flask import Flask, jsonify, request
 
+from src import training
 from src.game import GameEngine, Player
 
 app = Flask(__name__)
 
 _game = {"engine": None, "human": None}
+_scenarios = OrderedDict()  # training scenario id -> private (answer) data
+_MAX_SCENARIOS = 300
 
 
 def _state():
@@ -42,7 +48,11 @@ def new_game():
     if chips < big_blind * 2:
         return _error("startingChips must be at least two big blinds.")
 
-    human = Player("You", chips, is_human=True)
+    name = " ".join(str(data.get("playerName") or "").split())[:20] or "You"
+    if re.fullmatch(r"bot \d+", name, re.IGNORECASE):
+        return _error("That name is reserved for the bots. Please pick another.")
+
+    human = Player(name, chips, is_human=True)
     players = [human] + [Player(f"Bot {i + 1}", chips) for i in range(bots)]
     engine = GameEngine(players, small_blind_amount=small_blind, big_blind_amount=big_blind)
     _game.update(engine=engine, human=human)
@@ -84,6 +94,32 @@ def next_hand():
     engine.start_new_round()
     engine.play_bots()
     return _state()
+
+
+@app.post("/api/train/new")
+def train_new():
+    data = request.get_json(silent=True) or {}
+    try:
+        public, private = training.new_scenario(int(data.get("level", 0)))
+    except (TypeError, ValueError) as e:
+        return _error(str(e))
+    _scenarios[public["id"]] = private
+    while len(_scenarios) > _MAX_SCENARIOS:
+        _scenarios.popitem(last=False)
+    return jsonify(public)
+
+
+@app.post("/api/train/answer")
+def train_answer():
+    data = request.get_json(silent=True) or {}
+    private = _scenarios.pop(data.get("id"), None)
+    if private is None:
+        return _error("Unknown or already answered scenario.", 404)
+    try:
+        return jsonify(training.grade(private, data))
+    except (TypeError, ValueError) as e:
+        _scenarios[private["id"]] = private  # let the player fix the answer and retry
+        return _error(str(e))
 
 
 if __name__ == "__main__":

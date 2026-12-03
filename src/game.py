@@ -600,8 +600,9 @@ class GameEngine:
 
         players = []
         for i, p in enumerate(gs.players):
-            has_cards = len(p.hand.cards) > 0 and not p.folded
-            show = has_cards and (p is viewer or reveal_all)
+            # Your own folded hand stays visible (the UI greys it out); other players' folded hands stay hidden.
+            has_cards = len(p.hand.cards) > 0 and (not p.folded or p is viewer)
+            show = has_cards and (p is viewer or (reveal_all and not p.folded))
             players.append({
                 "index": i,
                 "name": p.name,

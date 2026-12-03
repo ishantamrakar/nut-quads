@@ -74,3 +74,5 @@ input[type=number] { width: 80px; padding: 6px; border-radius: 6px; border: 1px 
 .feedback-stats { display: flex; gap: 16px; flex-wrap: wrap; color: #b9c4cf; }
 .feedback-stats strong { color: #e6e6e6; }
 .feedback-note { font-size: 12px; color: #6f7d8b; }
+
+.seat.out .card { filter: grayscale(1); }

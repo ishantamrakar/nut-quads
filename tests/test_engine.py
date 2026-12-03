@@ -238,3 +238,22 @@ def test_random_legal_actions_fuzz():
                                             random.randint(legal["minRaiseTo"], legal["maxRaiseTo"])])
                 engine.apply_action(p, action, amount)
             assert sum(p.chips for p in players) == expected
+
+
+def test_folded_human_still_sees_own_hand_but_not_other_folded_hands():
+    human = Player("You", 1000, is_human=True)
+    engine = GameEngine([human, Player("B1", 1000), Player("B2", 1000)], 5, 10)
+    engine.feedback_iterations = 200
+    engine.start_new_round()
+    while engine.game_state.get_active_player() is not human:
+        bot = engine.game_state.get_active_player()
+        engine.apply_action(bot, "fold")
+        if engine.hand_over:
+            return  # everyone folded before the human acted; nothing to check
+    engine.apply_action(human, "fold")
+    state = engine.get_public_state()
+    me = state["players"][0]
+    assert me["folded"] and me["cards"] is not None and len(me["cards"]) == 2
+    for other in state["players"][1:]:
+        if other["folded"]:
+            assert other["cards"] is None and not other["hasCards"]
